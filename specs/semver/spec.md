@@ -8,7 +8,7 @@
 
 ### Requirement: The constants of the package are named
 
-`semver/internal/constants` exports `SEMVER_SPEC_VERSION`, the text `"2.0.0"`; `RELEASE_TYPES`, the array `["major", "premajor", "minor", "preminor", "patch", "prepatch", "prerelease", "release"]`; `MAX_LENGTH`, `256`, the most characters of a version text; `MAX_SAFE_INTEGER`, the value of `Number.MAX_SAFE_INTEGER`; `MAX_SAFE_COMPONENT_LENGTH`, `16`, the most digits of a number that `coerce` reads; `MAX_SAFE_BUILD_LENGTH`, `250`, which is `MAX_LENGTH` less 6; and `WHITESPACE_CHARACTERS`, an array of each character from U+0000 to U+FFFF that the class `\s` of a regular expression matches, each a text of one character, in the order of their codes.
+`semver/internal/constants` exports `SEMVER_SPEC_VERSION`, the text `"2.0.0"`; `RELEASE_TYPES`, the array `["major", "premajor", "minor", "preminor", "patch", "prepatch", "prerelease", "release"]`, the release types that `inc` takes other than `pre`; `MAX_LENGTH`, `256`, the most characters of a version text; `MAX_SAFE_INTEGER`, the value of `Number.MAX_SAFE_INTEGER`; `MAX_SAFE_COMPONENT_LENGTH`, `16`, the most digits of a number that `coerce` reads; `MAX_SAFE_BUILD_LENGTH`, `250`, which is `MAX_LENGTH` less 6; and `WHITESPACE_CHARACTERS`, an array of each character from U+0000 to U+FFFF that the class `\s` of a regular expression matches, each a text of one character, in the order of their codes.
 
 #### Scenario: The spec version, the release types and the limits are named
 
@@ -22,17 +22,32 @@
 
 ### Requirement: Identifiers are compared
 
-`compareIdentifiers(a, b)` of `semver/internal/identifiers` takes two identifiers, each a text or a number, and returns `-1`, `0` or `1` as `a` comes before, with or after `b`. Two numbers compare by value. Otherwise, when both, written as texts, are made of the digits `0` to `9` only, they compare as the numbers they write; when only one of them is, that one comes first; and when neither is, they are equal when they are the same text and otherwise compare as texts, code unit by code unit, as the operator `<` compares them. `rcompareIdentifiers(a, b)` returns `compareIdentifiers(b, a)`.
+`compareIdentifiers(a, b)` of `semver/internal/identifiers` takes two identifiers, each a text or a number, and returns `-1`, `0` or `1` as `a` comes before, with or after `b`. Two numbers compare by value. Otherwise, when both, written as texts, are made of the digits `0` to `9` only, they compare exactly as the numbers they write, however many digits they have: without the zeros they start with, the one with fewer digits comes first, and two with as many digits compare digit by digit; when only one of them is, that one comes first; and when neither is, they are equal when they are the same text and otherwise compare as texts, code unit by code unit, as the operator `<` compares them. `rcompareIdentifiers(a, b)` returns `compareIdentifiers(b, a)`.
 
 #### Scenario: Identifiers of digits compare as numbers
 
-- **WHEN** `compareIdentifiers("2", "10")`, `compareIdentifiers(10, 2)`, `compareIdentifiers("01", 1)` and `compareIdentifiers(1, 1)` are evaluated in this order
-- **THEN** they give `-1`, `1`, `0` and `0`
+- **WHEN** `compareIdentifiers("2", "10")`, `compareIdentifiers(10, 2)`, `compareIdentifiers("01", 1)`, `compareIdentifiers(1, 1)` and `compareIdentifiers("20261219093015124", "20261219093015123")` are evaluated in this order
+- **THEN** they give `-1`, `1`, `0`, `0` and `1`
 
 #### Scenario: An identifier of digits comes before one with other characters
 
 - **WHEN** `compareIdentifiers("999", "alpha")`, `compareIdentifiers("beta", "1")`, `compareIdentifiers("alpha", "beta")`, `compareIdentifiers("beta", "Beta")`, `rcompareIdentifiers("alpha", "beta")` and `rcompareIdentifiers("0", "0")` are evaluated in this order
 - **THEN** they give `-1`, `1`, `-1`, `1`, `1` and `0`
+
+#### Scenario: Identifiers of more digits than a safe integer compare exactly
+
+- **WHEN** `compareIdentifiers("9007199254740993", "9007199254740992")`, `compareIdentifiers("12345678901234567890", "12345678901234567891")`, `compareIdentifiers("100000000000000000000", "99999999999999999999")`, `compareIdentifiers("0009007199254740993", "9007199254740993")` and `rcompareIdentifiers("20261219093015124", "20261219093015123")` are evaluated in this order
+- **THEN** they give `1`, `-1`, `1`, `0` and `-1`
+
+#### Scenario: The zeros that an identifier of digits starts with do not count
+
+- **WHEN** `compareIdentifiers("0010", "9")`, `compareIdentifiers("000", "0")`, `compareIdentifiers("007", "0007")` and `compareIdentifiers("00020261219093015123", "20261219093015124")` are evaluated in this order
+- **THEN** they give `1`, `0`, `0` and `-1`
+
+#### Scenario: A number compares exactly with a long text of digits
+
+- **WHEN** `compareIdentifiers(9007199254740991, "9007199254740993")`, `compareIdentifiers("20261219093015123", 5)` and `compareIdentifiers(42, "00042")` are evaluated in this order
+- **THEN** they give `-1`, `1` and `0`
 
 ### Requirement: Options are read from an object or from a flag
 
@@ -150,6 +165,16 @@ With the flag `loose`, `new SemVer` also reads a text that starts with any numbe
 - **WHEN** `new SemVer("1.0.0-alpha").compare("1.0.0-alpha.1")`, `new SemVer("1.0.0-alpha.1").compare("1.0.0-alpha.beta")`, `new SemVer("1.0.0-beta.11").compare("1.0.0-beta.2")`, `new SemVer("1.0.0-rc.1").compare("1.0.0")` and `new SemVer("1.2.3-alpha.0.pr.1").comparePre("9.9.9-alpha.0.pr.1")` are evaluated in this order
 - **THEN** they give `-1`, `-1`, `1`, `-1` and `0`
 
+#### Scenario: Prerelease numbers of more digits than a safe integer are ordered by value
+
+- **WHEN** `new SemVer("2.4.0-nightly.20261219093015124").compare("2.4.0-nightly.20261219093015123")`, `new SemVer("2.4.0-nightly.20261219093015123").compare("2.4.0-nightly.20261219093015124")`, `new SemVer("1.0.0-9007199254740993").compare("1.0.0-9007199254740992")` and `new SemVer("1.0.0-99999999999999999999").compare("1.0.0-100000000000000000000")` are evaluated in this order
+- **THEN** they give `1`, `-1`, `1` and `-1`
+
+#### Scenario: A long prerelease number keeps its place among other identifiers
+
+- **WHEN** `new SemVer("1.0.0-99999999999999999999").compare("1.0.0-alpha")`, `new SemVer("1.0.0-alpha.99999999999999999999").compare("1.0.0-alpha.100000000000000000000")`, `new SemVer("1.0.0-20261219093015123").compare("1.0.0-20261219093015123.1")` and `new SemVer("1.0.0-20261219093015124").compare("1.0.0-20261219093015123.1")` are evaluated in this order
+- **THEN** they give `-1`, `-1`, `-1` and `1`
+
 ### Requirement: Build metadata is ordered
 
 `v.compareBuild(other)` compares the build identifiers of `v` and of `other`, read as `compare` reads it, identifier by identifier from the first, by `compareIdentifiers` where they differ; when one runs out first it is lower, so a version without build metadata is lower than one with. The major, minor and patch numbers and the prerelease do not count.
@@ -229,6 +254,16 @@ With `premajor`, `preminor` and `prepatch`, `inc` removes the prerelease, raises
 - **WHEN** after `const list = ["1.2.3+1", "1.2.3+0", "1.2.3", "5.9.6", "0.1.2"];`, `sort(list) === list`, `list` and `rsort(["1.2.3+1", "1.2.3+0", "1.2.3", "5.9.6", "0.1.2"])` are evaluated in this order
 - **THEN** they give `true`, `["0.1.2", "1.2.3", "1.2.3+0", "1.2.3+1", "5.9.6"]` and `["5.9.6", "1.2.3+1", "1.2.3+0", "1.2.3", "0.1.2"]`
 
+#### Scenario: Nightlies numbered past a safe integer are sorted
+
+- **WHEN** `sort(["2.4.0-nightly.20261219093015124", "2.4.0-nightly.20261219093015122", "2.4.0-nightly.20261219093015123"])` and `rsort(["2.4.0-nightly.20261219093015123", "2.4.0-nightly.20261219093015124", "2.4.0"])` are evaluated in this order
+- **THEN** they give `["2.4.0-nightly.20261219093015122", "2.4.0-nightly.20261219093015123", "2.4.0-nightly.20261219093015124"]` and `["2.4.0", "2.4.0-nightly.20261219093015124", "2.4.0-nightly.20261219093015123"]`
+
+#### Scenario: Build numbers past a safe integer are ordered by value
+
+- **WHEN** `compareBuild("1.0.0+20261219093015124", "1.0.0+20261219093015123")`, `compareBuild("1.0.0+build.9007199254740993", "1.0.0+build.9007199254740992")` and `rsort(["1.0.0+20261219093015123", "1.0.0+20261219093015124"])` are evaluated in this order
+- **THEN** they give `1`, `1` and `["1.0.0+20261219093015124", "1.0.0+20261219093015123"]`
+
 ### Requirement: Two versions are related
 
 `gt`, `gte`, `lt`, `lte`, `eq` and `neq`, each of the module `semver/functions/<its name>` and called as `(a, b, loose)`, return whether `compare(a, b, loose)` is greater than, at least, less than, at most, equal to or other than `0`.
@@ -287,7 +322,7 @@ With `premajor`, `preminor` and `prepatch`, `inc` removes the prerelease, raises
 
 ### Requirement: The parts of a version are read
 
-`major(version, loose)`, `minor(version, loose)` and `patch(version, loose)`, each of the module `semver/functions/<its name>`, return that number of `new SemVer(version, loose)`, which throws for a text that is not a version. `prerelease(version, options)` of `semver/functions/prerelease` returns the `prerelease` array of `parse(version, options)` when it holds identifiers, and `null` when it is empty or the text is not a version.
+`major(version, loose)`, `minor(version, loose)` and `patch(version, loose)`, each of the module `semver/functions/<its name>`, return that number of `new SemVer(version, loose)`, which throws for a text that is not a version. `prerelease(version, options)` of `semver/functions/prerelease` returns the `prerelease` array of `parse(version, options)` when it holds identifiers, and `null` when it is empty or the text is not a version. `build(version, options)` of `semver/functions/build`, which the package also exports from its root, returns in the same way the `build` array of `parse(version, options)`, whose identifiers are texts as they are written.
 
 #### Scenario: The numbers of a version are read
 
@@ -298,6 +333,31 @@ With `premajor`, `preminor` and `prepatch`, `inc` removes the prerelease, raises
 
 - **WHEN** `prerelease("1.2.2-alpha.1")`, `prerelease("0.6.1beta", true)`, `prerelease("1.0.0")` and `prerelease("~2.0.0-alpha.1")` are evaluated in this order
 - **THEN** they give `["alpha", 1]`, `["beta"]`, `null` and `null`
+
+#### Scenario: The build metadata of a version is read
+
+- **WHEN** `build("3.4.1+sha.5114f85")`, `build("1.2.3-beta.1+exp.sha.5114f85")` and `build(" v1.2.3+build.5 ")` are evaluated in this order
+- **THEN** they give `["sha", "5114f85"]`, `["exp", "sha", "5114f85"]` and `["build", "5"]`
+
+#### Scenario: Build identifiers stay texts as they are written
+
+- **WHEN** `build("1.2.3+001.0010")`, `build("1.2.3+" + "9".repeat(20))` and `build("1.2.3+build.-1")` are evaluated in this order
+- **THEN** they give `["001", "0010"]`, `["99999999999999999999"]` and `["build", "-1"]`
+
+#### Scenario: A version without build metadata gives null
+
+- **WHEN** `build("1.2.3")`, `build("1.2.3-beta")`, `build("not a version")`, `build("1.2+build")` and `build("~1.2.3+build")` are evaluated in this order
+- **THEN** they give `null`, `null`, `null`, `null` and `null`
+
+#### Scenario: The build metadata of a loose version is read with the options
+
+- **WHEN** `build("=1.2.3+b.1", true)`, `build("=1.2.3+b.1")`, `build("01.2.3+b.1", { loose: true })` and `build("1.2.3foo+b.1", true)` are evaluated in this order
+- **THEN** they give `["b", "1"]`, `null`, `["b", "1"]` and `["b", "1"]`
+
+#### Scenario: The build metadata of a SemVer is read
+
+- **WHEN** after `const v = new SemVer("1.2.3+build.5");`, `build(v)`, `build(v) === v.build`, `build(new SemVer("1.2.3"))` and `build(new SemVer("=1.2.3+b", true), false)` are evaluated in this order
+- **THEN** they give `["build", "5"]`, `true`, `null` and `["b"]`
 
 ### Requirement: The difference between two versions is named
 
@@ -367,7 +427,7 @@ With `rtl`, `coerce` searches the text again and again for the first place where
 
 ### Requirement: A version is truncated to a release type
 
-`truncate(version, truncation, options)` of `semver/functions/truncate` returns `null` when `truncation` is `release` or is not one of `RELEASE_TYPES`. Otherwise it reads a new version with `parse` from the `version` of a `SemVer`, or from a text, with the options, so the version given does not change, and returns `null` when that is `null`. For a type that starts with `pre` it returns the `version` of what it read. For `major`, `minor` and `patch` it removes the prerelease; `major` also sets the minor and patch numbers to `0` and `minor` the patch number, and it returns the version so written.
+`truncate(version, truncation, options)` of `semver/functions/truncate` returns `null` when `truncation` is not one of `RELEASE_TYPES`. Otherwise it reads a new version with `parse` from the `version` of a `SemVer`, or from a text, with the options, so the version given does not change, and returns `null` when that is `null`. For a type that starts with `pre` it returns the `version` of what it read. For `major`, `minor`, `patch` and `release` it removes the prerelease; `major` also sets the minor and patch numbers to `0` and `minor` the patch number, and it returns the version so written.
 
 #### Scenario: A version is cut down to a release type
 
@@ -376,8 +436,28 @@ With `rtl`, `coerce` searches the text again and again for the first place where
 
 #### Scenario: A wrong type or version gives null
 
-- **WHEN** `truncate("1.2.3", "fake")`, `truncate("1.2.3", "release")`, `truncate("fake", "major")` and `truncate(Object.freeze(new SemVer("1.2.3-beta")), "minor")` are evaluated in this order
+- **WHEN** `truncate("1.2.3", "fake")`, `truncate("1.2.3", "pre")`, `truncate("fake", "major")` and `truncate(Object.freeze(new SemVer("1.2.3-beta")), "minor")` are evaluated in this order
 - **THEN** they give `null`, `null`, `null` and `"1.2.0"`
+
+#### Scenario: A version is cut down to its release
+
+- **WHEN** `truncate("2.0.0-rc.3", "release")`, `truncate("4.5.6-rc2+dadb0d", "release")`, `truncate("1.2.3", "release")` and `truncate("0.0.1-0", "release")` are evaluated in this order
+- **THEN** they give `"2.0.0"`, `"4.5.6"`, `"1.2.3"` and `"0.0.1"`
+
+#### Scenario: A version is cut down to its release with the options
+
+- **WHEN** `truncate("=1.2.3-beta", "release", true)`, `truncate("=1.2.3-beta", "release")`, `truncate("1.2.3-beta", "release", { includePrerelease: true })` and `truncate("1.2.3-beta.01", "release", { loose: true })` are evaluated in this order
+- **THEN** they give `"1.2.3"`, `null`, `"1.2.3"` and `"1.2.3"`
+
+#### Scenario: Cutting a version down to its release leaves the version given as it was
+
+- **WHEN** after `const v = new SemVer("2.0.0-rc.3+build.9");`, `truncate(v, "release")`, `v.version`, `v.prerelease` and `v.raw` are evaluated in this order
+- **THEN** they give `"2.0.0"`, `"2.0.0-rc.3"`, `["rc", 3]` and `"2.0.0-rc.3+build.9"`
+
+#### Scenario: Each release type of the list is taken
+
+- **WHEN** `RELEASE_TYPES.map((type) => truncate("1.2.3-rc.1+b", type))` and `RELEASE_TYPES.map((type) => truncate("1.2.3", type))` are evaluated in this order
+- **THEN** they give `["1.0.0", "1.2.3-rc.1", "1.2.0", "1.2.3-rc.1", "1.2.3", "1.2.3-rc.1", "1.2.3-rc.1", "1.2.3"]` and `["1.0.0", "1.2.3", "1.2.0", "1.2.3", "1.2.3", "1.2.3", "1.2.3", "1.2.3"]`
 
 ### Requirement: A comparator is read from a text
 
@@ -612,7 +692,7 @@ In a set, a comparator `>=0.0.0`, or `>=0.0.0-0` with `includePrerelease`, is an
 
 ### Requirement: A version is outside a range
 
-`outside(version, range, hilo, options)` of `semver/ranges/outside` reads `new SemVer(version, options)` and `new Range(range, options)`, which may throw; any `hilo` other than `>` and `<` throws a `TypeError` with the message `Must provide a hilo val of "<" or ">"`. With `>` it tells whether the version is above the range: a version that satisfies the range gives `false`; otherwise, in each set, with a comparator of any version read as `>=0.0.0`, take the comparator with the highest version and the one with the lowest, the first of equal ones; the result is `false` when the highest has the operator `>` or `>=`, when the lowest has the operator none or `>` and the version is at most its version, or when the lowest has the operator `>=` and the version is below it; and `true` when no set gives `false`. With `<` it tells whether the version is below the range, by the same rule with each direction turned around.
+`outside(version, range, hilo, options)` of `semver/ranges/outside` reads `new SemVer(version, options)` and `new Range(range, options)`, which may throw; any `hilo` other than `>` and `<` throws a `TypeError` with the message `Must provide a hilo val of "<" or ">"`. With `>` it tells whether the version is above the range: a version that each comparator of some set tests true, as `test` of a `Comparator` tests it, gives `false`, so that a prerelease within the bounds of a set is not outside the range even where the set does not admit it; otherwise, in each set, with a comparator of any version read as `>=0.0.0`, take the comparator with the highest version and the one with the lowest, the first of equal ones; the result is `false` when the highest has the operator `>` or `>=`, when the lowest has the operator none or `>` and the version is at most its version, or when the lowest has the operator `>=` and the version is below it; and `true` when no set gives `false`. With `<` it tells whether the version is below the range, by the same rule with each direction turned around.
 
 #### Scenario: A version above every version of a range is outside it
 
@@ -624,6 +704,16 @@ In a set, a comparator `>=0.0.0`, or `>=0.0.0-0` with `includePrerelease`, is an
 - **WHEN** `outside("0.9.0", "^1.0.0", "<")`, `outside("1.0.0", "^1.0.0", "<")`, `outside("0.0.1", "1.x || >=2.0.0", "<")` and `outside("1.2.3", ">1.5.0", "blerg")` are evaluated in this order
 - **THEN** they give `true`, `false`, `true` and a thrown `TypeError` with the message `"Must provide a hilo val of \"<\" or \">\""`
 
+#### Scenario: A prerelease within the bounds of a set is not above the range
+
+- **WHEN** `outside("1.5.0-beta", "^1.0.0", ">")`, `outside("1.0.5-beta", "~1.0.0", ">")`, `outside("2.0.0-beta", "^1.0.0", ">")`, `outside("1.5.0-beta", "<1.0.0 || >=2.0.0", ">")` and `outside("3.0.0-beta", "1.x || 2.x", ">")` are evaluated in this order
+- **THEN** they give `false`, `false`, `true`, `false` and `true`
+
+#### Scenario: A prerelease within the bounds of a set is not below the range
+
+- **WHEN** `outside("1.5.0-beta", "^1.0.0", "<")`, `outside("1.2.3-beta", ">=1.0.0 <1.2.3", "<")`, `outside("1.0.0-beta", "^1.0.0", "<")`, `outside("1.5.0-beta", ">=1.2.0 <2.0.0 || >=3.0.0", "<")` and `outside("1.5.0-beta", "^1.0.0", "<", { includePrerelease: true })` are evaluated in this order
+- **THEN** they give `false`, `false`, `true`, `false` and `false`
+
 ### Requirement: A version is higher or lower than a range
 
 `gtr(version, range, options)` of `semver/ranges/gtr` returns `outside(version, range, ">", options)`, and `ltr(version, range, options)` of `semver/ranges/ltr` returns `outside(version, range, "<", options)`.
@@ -632,6 +722,11 @@ In a set, a comparator `>=0.0.0`, or `>=0.0.0-0` with `includePrerelease`, is an
 
 - **WHEN** `gtr("2.0.0", "^1.0.0")`, `gtr("1.0.0", "^1.0.0")`, `ltr("0.9.0", "^1.0.0")` and `ltr("2.0.0", "^1.0.0")` are evaluated in this order
 - **THEN** they give `true`, `false`, `true` and `false`
+
+#### Scenario: A prerelease inside a range is neither higher nor lower
+
+- **WHEN** `gtr("1.5.0-beta", "^1.0.0")`, `ltr("1.5.0-beta", "^1.0.0")`, `gtr("1.2.3-beta", ">=1.0.0 <1.2.3")`, `ltr("0.9.0-beta", "^1.0.0")` and `gtr("2.0.0-beta", "^1.0.0")` are evaluated in this order
+- **THEN** they give `false`, `false`, `false`, `true` and `true`
 
 ### Requirement: A range is simplified for a list of versions
 
@@ -665,6 +760,30 @@ In a set, a comparator `>=0.0.0`, or `>=0.0.0-0` with `includePrerelease`, is an
 
 - **WHEN** `subset("^1.2.3-pre.0", "1.x")`, `subset("^1.2.3-pre.0", "1.x", { includePrerelease: true })`, `subset("^1.2.3-pre.0", ">=1.2.3-pre.0")`, `subset("*", ">=0.0.0")` and `subset("*", ">=0.0.0", { includePrerelease: true })` are evaluated in this order
 - **THEN** they give `false`, `true`, `true`, `true` and `false`
+
+### Requirement: A version is compared to a range
+
+`compareToRange(version, range, options)` of `semver/ranges/compare-to-range`, which the package also exports from its root, returns `1` when `gtr(version, range, options)` is true, `-1` when `ltr(version, range, options)` is true, and `0` otherwise, so `0` for a version within the bounds of a set and for one between two sets. It reads the version and the range as `outside` reads them, which may throw.
+
+#### Scenario: A version is placed below, within or above a range
+
+- **WHEN** `compareToRange("0.9.0", "^1.0.0")`, `compareToRange("1.5.0", "^1.0.0")`, `compareToRange("2.0.0", "^1.0.0")` and `compareToRange("2.5.0", "<1.0.0 || >=3.0.0")` are evaluated in this order
+- **THEN** they give `-1`, `0`, `1` and `0`
+
+#### Scenario: A prerelease is placed by the bounds of the range
+
+- **WHEN** `compareToRange("1.5.0-beta", "^1.0.0")`, `compareToRange("1.0.0-beta", "^1.0.0")`, `compareToRange("2.0.0-beta", "^1.0.0")` and `compareToRange("1.0.0-beta", "^1.0.0", { includePrerelease: true })` are evaluated in this order
+- **THEN** they give `0`, `-1`, `1` and `-1`
+
+#### Scenario: A range of one comparator places a version by its operator
+
+- **WHEN** `compareToRange("1.2.3", ">1.2.3")`, `compareToRange("1.2.4", "<=1.2.3")`, `compareToRange("1.2.3", "1.2.3")`, `compareToRange("1.2.3", "*")` and `compareToRange("1.2.3", new Range(new Comparator(">=1.0.0")))` are evaluated in this order
+- **THEN** they give `-1`, `1`, `0`, `0` and `0`
+
+#### Scenario: The options are read as outside reads them
+
+- **WHEN** `compareToRange("=2.0.0", "^1.0.0", true)`, `compareToRange("=2.0.0", "^1.0.0")`, `compareToRange("1.2.3", "blerg")` and `compareToRange(new SemVer("0.1.0"), "^1.0.0")` are evaluated in this order
+- **THEN** they give `1`, a thrown `TypeError` with the message `"Invalid Version: =2.0.0"`, a thrown `TypeError` with the message `"Invalid comparator: blerg"` and `-1`
 
 ### Requirement: The next version of each release type is named
 
