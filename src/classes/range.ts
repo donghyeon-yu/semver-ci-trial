@@ -1,5 +1,6 @@
 import { Comparator } from "semver/classes/comparator";
 import { SemVer } from "semver/classes/semver";
+import { codedTypeError } from "semver/internal/coded-type-error";
 import { FLAG_INCLUDE_PRERELEASE, FLAG_LOOSE } from "semver/internal/constants";
 import { hyphenReplace } from "semver/internal/hyphen-replace";
 import { LRUCache } from "semver/internal/lrucache";
@@ -55,7 +56,7 @@ export class Range {
       .filter((c) => c.length);
 
     if (!this.set.length) {
-      throw new TypeError(`Invalid SemVer Range: ${this.raw}`);
+      throw codedTypeError("ERR_INVALID_RANGE", `Invalid SemVer Range: ${this.raw}`);
     }
 
     if (this.set.length > 1) {
@@ -156,7 +157,7 @@ export class Range {
 
   intersects(range: Range, options?: OptionsOrLoose) {
     if (!(range instanceof Range)) {
-      throw new TypeError("a Range is required");
+      throw codedTypeError("ERR_INVALID_ARG_TYPE", "a Range is required");
     }
 
     return this.set.some((thisComparators) => {

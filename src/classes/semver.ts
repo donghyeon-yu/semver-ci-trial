@@ -1,3 +1,4 @@
+import { codedTypeError } from "semver/internal/coded-type-error";
 import { MAX_LENGTH, MAX_SAFE_INTEGER } from "semver/internal/constants";
 import { compareIdentifiers } from "semver/internal/identifiers";
 import { parseOptions } from "semver/internal/parse-options";
@@ -62,11 +63,11 @@ export class SemVer {
         version = version.version;
       }
     } else if (typeof version !== "string") {
-      throw new TypeError(`Invalid version. Must be a string. Got type "${typeof version}".`);
+      throw codedTypeError("ERR_INVALID_VERSION", `Invalid version. Must be a string. Got type "${typeof version}".`);
     }
 
     if (version.length > MAX_LENGTH) {
-      throw new TypeError(`version is longer than ${MAX_LENGTH} characters`);
+      throw codedTypeError("ERR_INVALID_VERSION", `version is longer than ${MAX_LENGTH} characters`);
     }
 
     this.options = parsedOptions;
@@ -76,7 +77,7 @@ export class SemVer {
     const m = version.trim().match(parsedOptions.loose ? re[t.LOOSE] : re[t.FULL]);
 
     if (!m) {
-      throw new TypeError(`Invalid Version: ${version}`);
+      throw codedTypeError("ERR_INVALID_VERSION", `Invalid Version: ${version}`);
     }
 
     this.raw = version;
@@ -86,15 +87,15 @@ export class SemVer {
     this.patch = +m[3];
 
     if (this.major > MAX_SAFE_INTEGER || this.major < 0) {
-      throw new TypeError("Invalid major version");
+      throw codedTypeError("ERR_INVALID_VERSION", "Invalid major version");
     }
 
     if (this.minor > MAX_SAFE_INTEGER || this.minor < 0) {
-      throw new TypeError("Invalid minor version");
+      throw codedTypeError("ERR_INVALID_VERSION", "Invalid minor version");
     }
 
     if (this.patch > MAX_SAFE_INTEGER || this.patch < 0) {
-      throw new TypeError("Invalid patch version");
+      throw codedTypeError("ERR_INVALID_VERSION", "Invalid patch version");
     }
 
     if (!m[4]) {
