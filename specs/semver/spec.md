@@ -22,17 +22,32 @@
 
 ### Requirement: Identifiers are compared
 
-`compareIdentifiers(a, b)` of `semver/internal/identifiers` takes two identifiers, each a text or a number, and returns `-1`, `0` or `1` as `a` comes before, with or after `b`. Two numbers compare by value. Otherwise, when both, written as texts, are made of the digits `0` to `9` only, they compare as the numbers they write; when only one of them is, that one comes first; and when neither is, they are equal when they are the same text and otherwise compare as texts, code unit by code unit, as the operator `<` compares them. `rcompareIdentifiers(a, b)` returns `compareIdentifiers(b, a)`.
+`compareIdentifiers(a, b)` of `semver/internal/identifiers` takes two identifiers, each a text or a number, and returns `-1`, `0` or `1` as `a` comes before, with or after `b`. Two numbers compare by value. Otherwise, when both, written as texts, are made of the digits `0` to `9` only, they compare exactly as the numbers they write, however many digits they have: without the zeros they start with, the one with fewer digits comes first, and two with as many digits compare digit by digit; when only one of them is, that one comes first; and when neither is, they are equal when they are the same text and otherwise compare as texts, code unit by code unit, as the operator `<` compares them. `rcompareIdentifiers(a, b)` returns `compareIdentifiers(b, a)`.
 
 #### Scenario: Identifiers of digits compare as numbers
 
-- **WHEN** `compareIdentifiers("2", "10")`, `compareIdentifiers(10, 2)`, `compareIdentifiers("01", 1)` and `compareIdentifiers(1, 1)` are evaluated in this order
-- **THEN** they give `-1`, `1`, `0` and `0`
+- **WHEN** `compareIdentifiers("2", "10")`, `compareIdentifiers(10, 2)`, `compareIdentifiers("01", 1)`, `compareIdentifiers(1, 1)` and `compareIdentifiers("20261219093015124", "20261219093015123")` are evaluated in this order
+- **THEN** they give `-1`, `1`, `0`, `0` and `1`
 
 #### Scenario: An identifier of digits comes before one with other characters
 
 - **WHEN** `compareIdentifiers("999", "alpha")`, `compareIdentifiers("beta", "1")`, `compareIdentifiers("alpha", "beta")`, `compareIdentifiers("beta", "Beta")`, `rcompareIdentifiers("alpha", "beta")` and `rcompareIdentifiers("0", "0")` are evaluated in this order
 - **THEN** they give `-1`, `1`, `-1`, `1`, `1` and `0`
+
+#### Scenario: Identifiers of more digits than a safe integer compare exactly
+
+- **WHEN** `compareIdentifiers("9007199254740993", "9007199254740992")`, `compareIdentifiers("12345678901234567890", "12345678901234567891")`, `compareIdentifiers("100000000000000000000", "99999999999999999999")`, `compareIdentifiers("0009007199254740993", "9007199254740993")` and `rcompareIdentifiers("20261219093015124", "20261219093015123")` are evaluated in this order
+- **THEN** they give `1`, `-1`, `1`, `0` and `-1`
+
+#### Scenario: The zeros that an identifier of digits starts with do not count
+
+- **WHEN** `compareIdentifiers("0010", "9")`, `compareIdentifiers("000", "0")`, `compareIdentifiers("007", "0007")` and `compareIdentifiers("00020261219093015123", "20261219093015124")` are evaluated in this order
+- **THEN** they give `1`, `0`, `0` and `-1`
+
+#### Scenario: A number compares exactly with a long text of digits
+
+- **WHEN** `compareIdentifiers(9007199254740991, "9007199254740993")`, `compareIdentifiers("20261219093015123", 5)` and `compareIdentifiers(42, "00042")` are evaluated in this order
+- **THEN** they give `-1`, `1` and `0`
 
 ### Requirement: Options are read from an object or from a flag
 
@@ -150,6 +165,16 @@ With the flag `loose`, `new SemVer` also reads a text that starts with any numbe
 - **WHEN** `new SemVer("1.0.0-alpha").compare("1.0.0-alpha.1")`, `new SemVer("1.0.0-alpha.1").compare("1.0.0-alpha.beta")`, `new SemVer("1.0.0-beta.11").compare("1.0.0-beta.2")`, `new SemVer("1.0.0-rc.1").compare("1.0.0")` and `new SemVer("1.2.3-alpha.0.pr.1").comparePre("9.9.9-alpha.0.pr.1")` are evaluated in this order
 - **THEN** they give `-1`, `-1`, `1`, `-1` and `0`
 
+#### Scenario: Prerelease numbers of more digits than a safe integer are ordered by value
+
+- **WHEN** `new SemVer("2.4.0-nightly.20261219093015124").compare("2.4.0-nightly.20261219093015123")`, `new SemVer("2.4.0-nightly.20261219093015123").compare("2.4.0-nightly.20261219093015124")`, `new SemVer("1.0.0-9007199254740993").compare("1.0.0-9007199254740992")` and `new SemVer("1.0.0-99999999999999999999").compare("1.0.0-100000000000000000000")` are evaluated in this order
+- **THEN** they give `1`, `-1`, `1` and `-1`
+
+#### Scenario: A long prerelease number keeps its place among other identifiers
+
+- **WHEN** `new SemVer("1.0.0-99999999999999999999").compare("1.0.0-alpha")`, `new SemVer("1.0.0-alpha.99999999999999999999").compare("1.0.0-alpha.100000000000000000000")`, `new SemVer("1.0.0-20261219093015123").compare("1.0.0-20261219093015123.1")` and `new SemVer("1.0.0-20261219093015124").compare("1.0.0-20261219093015123.1")` are evaluated in this order
+- **THEN** they give `-1`, `-1`, `-1` and `1`
+
 ### Requirement: Build metadata is ordered
 
 `v.compareBuild(other)` compares the build identifiers of `v` and of `other`, read as `compare` reads it, identifier by identifier from the first, by `compareIdentifiers` where they differ; when one runs out first it is lower, so a version without build metadata is lower than one with. The major, minor and patch numbers and the prerelease do not count.
@@ -228,6 +253,16 @@ With `premajor`, `preminor` and `prepatch`, `inc` removes the prerelease, raises
 
 - **WHEN** after `const list = ["1.2.3+1", "1.2.3+0", "1.2.3", "5.9.6", "0.1.2"];`, `sort(list) === list`, `list` and `rsort(["1.2.3+1", "1.2.3+0", "1.2.3", "5.9.6", "0.1.2"])` are evaluated in this order
 - **THEN** they give `true`, `["0.1.2", "1.2.3", "1.2.3+0", "1.2.3+1", "5.9.6"]` and `["5.9.6", "1.2.3+1", "1.2.3+0", "1.2.3", "0.1.2"]`
+
+#### Scenario: Nightlies numbered past a safe integer are sorted
+
+- **WHEN** `sort(["2.4.0-nightly.20261219093015124", "2.4.0-nightly.20261219093015122", "2.4.0-nightly.20261219093015123"])` and `rsort(["2.4.0-nightly.20261219093015123", "2.4.0-nightly.20261219093015124", "2.4.0"])` are evaluated in this order
+- **THEN** they give `["2.4.0-nightly.20261219093015122", "2.4.0-nightly.20261219093015123", "2.4.0-nightly.20261219093015124"]` and `["2.4.0", "2.4.0-nightly.20261219093015124", "2.4.0-nightly.20261219093015123"]`
+
+#### Scenario: Build numbers past a safe integer are ordered by value
+
+- **WHEN** `compareBuild("1.0.0+20261219093015124", "1.0.0+20261219093015123")`, `compareBuild("1.0.0+build.9007199254740993", "1.0.0+build.9007199254740992")` and `rsort(["1.0.0+20261219093015123", "1.0.0+20261219093015124"])` are evaluated in this order
+- **THEN** they give `1`, `1` and `["1.0.0+20261219093015124", "1.0.0+20261219093015123"]`
 
 ### Requirement: Two versions are related
 
