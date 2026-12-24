@@ -36,7 +36,7 @@ export const WHITESPACE_CHARACTERS = [
   "\ufeff",
 ];
 
-export const RELEASE_TYPES = ["major", "premajor", "minor", "preminor", "patch", "prepatch", "prerelease"];
+export const RELEASE_TYPES = ["major", "premajor", "minor", "preminor", "patch", "prepatch", "prerelease", "release"];
 
 export const FLAG_INCLUDE_PRERELEASE = 0b001;
 
