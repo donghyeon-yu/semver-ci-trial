@@ -34,6 +34,7 @@ export { validRange } from "semver/ranges/valid";
 export { outside } from "semver/ranges/outside";
 export { gtr } from "semver/ranges/gtr";
 export { ltr } from "semver/ranges/ltr";
+export { compareToRange } from "semver/ranges/compare-to-range";
 export { intersects } from "semver/ranges/intersects";
 export { simplifyRange } from "semver/ranges/simplify";
 export { subset } from "semver/ranges/subset";
