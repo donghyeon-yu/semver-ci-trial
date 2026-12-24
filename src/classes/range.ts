@@ -6,6 +6,10 @@ import { LRUCache } from "semver/internal/lrucache";
 import { parseOptions } from "semver/internal/parse-options";
 import type { Options, OptionsOrLoose } from "semver/internal/parse-options";
 import { caretTrimReplace, safeRe as re, src, t, tildeTrimReplace } from "semver/internal/re";
+import { replaceCarets } from "semver/internal/replace-carets";
+import { replaceHyphenRange } from "semver/internal/replace-hyphen-range";
+import { replaceTildes } from "semver/internal/replace-tildes";
+import { replaceXRanges } from "semver/internal/replace-x-ranges";
 import { trimComparatorWhitespace } from "semver/internal/trim-comparator-whitespace";
 
 const SPACE_CHARACTERS = /\s+/g;
@@ -111,8 +115,7 @@ export class Range {
     }
 
     const loose = this.options.loose;
-    const hr = loose ? re[t.HYPHENRANGELOOSE] : re[t.HYPHENRANGE];
-    range = range.replace(hr, hyphenReplace(this.options.includePrerelease));
+    range = replaceHyphenRange(range, this.options);
 
     range = trimComparatorWhitespace(range);
 
@@ -223,218 +226,12 @@ const parseComparator = (comp: string, options: Options) => {
   comp = replaceCarets(comp, options);
   comp = replaceTildes(comp, options);
   comp = replaceXRanges(comp, options);
-  comp = replaceStars(comp);
   return comp;
-};
-
-const isX = (id: string | undefined) => !id || id.toLowerCase() === "x" || id === "*";
-
-const invalidXRangeOrder = (M: string, m: string, p: string) => (isX(M) && !isX(m)) || (isX(m) && p && !isX(p));
-
-const replaceTildes = (comp: string, options: Options) => {
-  return comp
-    .trim()
-    .split(/\s+/)
-    .map((c) => replaceTilde(c, options))
-    .join(" ");
-};
-
-const replaceTilde = (comp: string, options: Options) => {
-  const r = options.loose ? re[t.TILDELOOSE] : re[t.TILDE];
-  const z = options.includePrerelease ? "-0" : "";
-  return comp.replace(r, (_: string, M: string, m: string, p: string, pr: string) => {
-    let ret;
-
-    if (isX(M)) {
-      ret = "";
-    } else if (isX(m)) {
-      ret = `>=${M}.0.0${z} <${+M + 1}.0.0-0`;
-    } else if (isX(p)) {
-      ret = `>=${M}.${m}.0${z} <${M}.${+m + 1}.0-0`;
-    } else if (pr) {
-      ret = `>=${M}.${m}.${p}-${pr} <${M}.${+m + 1}.0-0`;
-    } else {
-      ret = `>=${M}.${m}.${p} <${M}.${+m + 1}.0-0`;
-    }
-
-    return ret;
-  });
-};
-
-const replaceCarets = (comp: string, options: Options) => {
-  return comp
-    .trim()
-    .split(/\s+/)
-    .map((c) => replaceCaret(c, options))
-    .join(" ");
-};
-
-const replaceCaret = (comp: string, options: Options) => {
-  const r = options.loose ? re[t.CARETLOOSE] : re[t.CARET];
-  const z = options.includePrerelease ? "-0" : "";
-  return comp.replace(r, (_: string, M: string, m: string, p: string, pr: string) => {
-    let ret;
-
-    if (isX(M)) {
-      ret = "";
-    } else if (isX(m)) {
-      ret = `>=${M}.0.0${z} <${+M + 1}.0.0-0`;
-    } else if (isX(p)) {
-      if (M === "0") {
-        ret = `>=${M}.${m}.0${z} <${M}.${+m + 1}.0-0`;
-      } else {
-        ret = `>=${M}.${m}.0${z} <${+M + 1}.0.0-0`;
-      }
-    } else if (pr) {
-      if (M === "0") {
-        if (m === "0") {
-          ret = `>=${M}.${m}.${p}-${pr} <${M}.${m}.${+p + 1}-0`;
-        } else {
-          ret = `>=${M}.${m}.${p}-${pr} <${M}.${+m + 1}.0-0`;
-        }
-      } else {
-        ret = `>=${M}.${m}.${p}-${pr} <${+M + 1}.0.0-0`;
-      }
-    } else {
-      if (M === "0") {
-        if (m === "0") {
-          ret = `>=${M}.${m}.${p} <${M}.${m}.${+p + 1}-0`;
-        } else {
-          ret = `>=${M}.${m}.${p} <${M}.${+m + 1}.0-0`;
-        }
-      } else {
-        ret = `>=${M}.${m}.${p} <${+M + 1}.0.0-0`;
-      }
-    }
-
-    return ret;
-  });
-};
-
-const replaceXRanges = (comp: string, options: Options) => {
-  return comp
-    .split(/\s+/)
-    .map((c) => replaceXRange(c, options))
-    .join(" ");
-};
-
-const replaceXRange = (comp: string, options: Options) => {
-  comp = comp.trim();
-  const r = options.loose ? re[t.XRANGELOOSE] : re[t.XRANGE];
-  return comp.replace(r, (ret: string, gtlt: string, M: string, m: string, p: string, pr: string) => {
-    if (invalidXRangeOrder(M, m, p)) {
-      return comp;
-    }
-
-    const xM = isX(M);
-    const xm = xM || isX(m);
-    const xp = xm || isX(p);
-    const anyX = xp;
-
-    if (gtlt === "=" && anyX) {
-      gtlt = "";
-    }
-
-    pr = options.includePrerelease ? "-0" : "";
-
-    if (xM) {
-      if (gtlt === ">" || gtlt === "<") {
-        ret = "<0.0.0-0";
-      } else {
-        ret = "*";
-      }
-    } else if (gtlt && anyX) {
-      if (xm) {
-        m = "0";
-      }
-      p = "0";
-
-      if (gtlt === ">") {
-        gtlt = ">=";
-        if (xm) {
-          M = String(+M + 1);
-          m = "0";
-          p = "0";
-        } else {
-          m = String(+m + 1);
-          p = "0";
-        }
-      } else if (gtlt === "<=") {
-        gtlt = "<";
-        if (xm) {
-          M = String(+M + 1);
-        } else {
-          m = String(+m + 1);
-        }
-      }
-
-      if (gtlt === "<") {
-        pr = "-0";
-      }
-
-      ret = `${gtlt + M}.${m}.${p}${pr}`;
-    } else if (xm) {
-      ret = `>=${M}.0.0${pr} <${+M + 1}.0.0-0`;
-    } else if (xp) {
-      ret = `>=${M}.${m}.0${pr} <${M}.${+m + 1}.0-0`;
-    }
-
-    return ret;
-  });
-};
-
-const replaceStars = (comp: string) => {
-  return comp.trim().replace(re[t.STAR], "");
 };
 
 const replaceGTE0 = (comp: string, options: Options) => {
   return comp.trim().replace(re[options.includePrerelease ? t.GTE0PRE : t.GTE0], "");
 };
-
-const hyphenReplace =
-  (incPr: boolean | undefined) =>
-  (
-    $0: string,
-    from: string,
-    fM: string,
-    fm: string,
-    fp: string,
-    fpr: string,
-    fb: string,
-    to: string,
-    tM: string,
-    tm: string,
-    tp: string,
-    tpr: string
-  ) => {
-    if (isX(fM)) {
-      from = "";
-    } else if (isX(fm)) {
-      from = `>=${fM}.0.0${incPr ? "-0" : ""}`;
-    } else if (isX(fp)) {
-      from = `>=${fM}.${fm}.0${incPr ? "-0" : ""}`;
-    } else if (fpr) {
-      from = `>=${from}`;
-    } else {
-      from = `>=${from}${incPr ? "-0" : ""}`;
-    }
-
-    if (isX(tM)) {
-      to = "";
-    } else if (isX(tm)) {
-      to = `<${+tM + 1}.0.0-0`;
-    } else if (isX(tp)) {
-      to = `<${tM}.${+tm + 1}.0-0`;
-    } else if (tpr) {
-      to = `<=${tM}.${tm}.${tp}-${tpr}`;
-    } else if (incPr) {
-      to = `<${tM}.${tm}.${+tp + 1}-0`;
-    } else {
-      to = `<=${to}`;
-    }
-
-    return `${from} ${to}`.trim();
-  };
 
 const testSet = (set: Comparator[], version: SemVer, options: Options) => {
   for (let i = 0; i < set.length; i++) {
