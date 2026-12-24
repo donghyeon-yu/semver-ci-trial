@@ -12,17 +12,21 @@ export const compareIdentifiers = (a: string | number, b: string | number) => {
   const bnum = numeric.test(String(b));
 
   if (anum && bnum) {
-    a = +a;
-    b = +b;
+    const avalue = BigInt(a);
+    const bvalue = BigInt(b);
+    if (avalue === bvalue) {
+      return 0;
+    }
+    return avalue < bvalue ? -1 : 1;
   }
 
   if (a === b) {
     return 0;
   }
-  if (anum && !bnum) {
+  if (anum) {
     return -1;
   }
-  if (bnum && !anum) {
+  if (bnum) {
     return 1;
   }
   return a < b ? -1 : 1;
