@@ -1,6 +1,7 @@
 import { Range } from "semver/classes/range";
 import { SemVer } from "semver/classes/semver";
 import { cmp } from "semver/functions/cmp";
+import { codedTypeError } from "semver/internal/coded-type-error";
 import { parseOptions } from "semver/internal/parse-options";
 import type { Options, OptionsOrLoose } from "semver/internal/parse-options";
 import { safeRe as re, t } from "semver/internal/re";
@@ -46,7 +47,7 @@ export class Comparator {
     const m = comp.match(r);
 
     if (!m) {
-      throw new TypeError(`Invalid comparator: ${comp}`);
+      throw codedTypeError("ERR_INVALID_COMPARATOR", `Invalid comparator: ${comp}`);
     }
 
     this.operator = m[1] !== undefined ? m[1] : "";
@@ -83,7 +84,7 @@ export class Comparator {
 
   intersects(comp: Comparator, options?: OptionsOrLoose) {
     if (!(comp instanceof Comparator)) {
-      throw new TypeError("a Comparator is required");
+      throw codedTypeError("ERR_INVALID_ARG_TYPE", "a Comparator is required");
     }
 
     if (this.operator === "") {
