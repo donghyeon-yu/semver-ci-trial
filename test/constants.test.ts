@@ -4,7 +4,7 @@ import { MAX_LENGTH, MAX_SAFE_BUILD_LENGTH, MAX_SAFE_COMPONENT_LENGTH, MAX_SAFE_
 
 test("The spec version, the release types and the limits are named", () => {
   assert.deepEqual(SEMVER_SPEC_VERSION, "2.0.0");
-  assert.deepEqual(RELEASE_TYPES, ["major", "premajor", "minor", "preminor", "patch", "prepatch", "prerelease"]);
+  assert.deepEqual(RELEASE_TYPES, ["major", "premajor", "minor", "preminor", "patch", "prepatch", "prerelease", "release"]);
   assert.deepEqual([MAX_LENGTH, MAX_SAFE_INTEGER, MAX_SAFE_COMPONENT_LENGTH, MAX_SAFE_BUILD_LENGTH], [256, 9007199254740991, 16, 250]);
 });
 
