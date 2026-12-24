@@ -7,6 +7,7 @@ export { major } from "semver/functions/major";
 export { minor } from "semver/functions/minor";
 export { patch } from "semver/functions/patch";
 export { prerelease } from "semver/functions/prerelease";
+export { build } from "semver/functions/build";
 export { compare } from "semver/functions/compare";
 export { rcompare } from "semver/functions/rcompare";
 export { compareLoose } from "semver/functions/compare-loose";
