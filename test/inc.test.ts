@@ -18,3 +18,10 @@ test("A version that cannot be incremented gives null", () => {
   assert.deepEqual(inc(v, "major"), "2.0.0");
   assert.deepEqual(v.version, "1.2.3");
 });
+
+test("A prerelease that would go down gives null", () => {
+  assert.deepEqual(inc("1.2.4-rc.1", "prerelease", "beta"), null);
+  assert.deepEqual(inc("1.2.4-rc.1", "prerelease", "rc"), "1.2.4-rc.2");
+  assert.deepEqual(inc("1.2.4-rc.1", "prepatch", "beta"), "1.2.5-beta.0");
+  assert.deepEqual(inc("1.2.4-beta.2", "prerelease", { loose: true }, "alpha", false), null);
+});

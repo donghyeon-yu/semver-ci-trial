@@ -23,6 +23,20 @@ const isPrereleaseIdentifier = (prerelease: Identifier[], identifier: string) =>
   return true;
 };
 
+const comparePrereleaseTexts = (a: string, b: string) => {
+  const left = a.split(".");
+  const right = b.split(".");
+
+  for (let i = 0; i < Math.min(left.length, right.length); i++) {
+    const order = compareIdentifiers(left[i], right[i]);
+    if (order !== 0) {
+      return order;
+    }
+  }
+
+  return left.length - right.length;
+};
+
 export class SemVer {
   declare options: Options;
   declare loose: boolean;
@@ -274,23 +288,25 @@ export class SemVer {
         break;
       case "pre": {
         const base = Number(identifierBase) ? 1 : 0;
+        const current = this.prerelease.join(".");
+        let raised = [...this.prerelease];
 
-        if (this.prerelease.length === 0) {
-          this.prerelease = [base];
+        if (raised.length === 0) {
+          raised = [base];
         } else {
-          let i = this.prerelease.length;
+          let i = raised.length;
           while (--i >= 0) {
-            const item = this.prerelease[i];
+            const item = raised[i];
             if (typeof item === "number") {
-              this.prerelease[i] = item + 1;
+              raised[i] = item + 1;
               i = -2;
             }
           }
           if (i === -1) {
-            if (identifier === this.prerelease.join(".") && identifierBase === false) {
+            if (identifier === current && identifierBase === false) {
               throw new Error("invalid increment argument: identifier already exists");
             }
-            this.prerelease.push(base);
+            raised.push(base);
           }
         }
         if (identifier) {
@@ -298,15 +314,20 @@ export class SemVer {
           if (identifierBase === false) {
             prerelease = [identifier];
           }
-          if (isPrereleaseIdentifier(this.prerelease, identifier)) {
-            const prereleaseBase = this.prerelease[identifier.split(".").length];
+          if (isPrereleaseIdentifier(raised, identifier)) {
+            const prereleaseBase = raised[identifier.split(".").length];
             if (Number.isNaN(Number(prereleaseBase))) {
-              this.prerelease = prerelease;
+              raised = prerelease;
             }
           } else {
-            this.prerelease = prerelease;
+            raised = prerelease;
+          }
+          const next = raised.join(".");
+          if (current && comparePrereleaseTexts(next, current) < 0) {
+            throw new Error(`invalid increment argument: prerelease ${next} is lower than ${current}`);
           }
         }
+        this.prerelease = raised;
         break;
       }
       default:
