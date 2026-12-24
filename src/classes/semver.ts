@@ -24,6 +24,22 @@ const isPrereleaseIdentifier = (prerelease: Identifier[], identifier: string) =>
   return true;
 };
 
+const comparePrereleases = (a: Identifier[], b: Identifier[]) => {
+  for (let i = 0; ; i++) {
+    if (a[i] === undefined && b[i] === undefined) {
+      return 0;
+    } else if (b[i] === undefined) {
+      return 1;
+    } else if (a[i] === undefined) {
+      return -1;
+    } else if (a[i] === b[i]) {
+      continue;
+    } else {
+      return compareIdentifiers(a[i], b[i]);
+    }
+  }
+};
+
 export class SemVer {
   declare options: Options;
   declare loose: boolean;
@@ -168,21 +184,7 @@ export class SemVer {
       return 0;
     }
 
-    for (let i = 0; ; i++) {
-      const a = this.prerelease[i];
-      const b = other.prerelease[i];
-      if (a === undefined && b === undefined) {
-        return 0;
-      } else if (b === undefined) {
-        return 1;
-      } else if (a === undefined) {
-        return -1;
-      } else if (a === b) {
-        continue;
-      } else {
-        return compareIdentifiers(a, b);
-      }
-    }
+    return comparePrereleases(this.prerelease, other.prerelease);
   }
 
   compareBuild(other: SemVer | string) {
@@ -275,23 +277,24 @@ export class SemVer {
         break;
       case "pre": {
         const base = Number(identifierBase) ? 1 : 0;
+        let raised = [...this.prerelease];
 
-        if (this.prerelease.length === 0) {
-          this.prerelease = [base];
+        if (raised.length === 0) {
+          raised = [base];
         } else {
-          let i = this.prerelease.length;
+          let i = raised.length;
           while (--i >= 0) {
-            const item = this.prerelease[i];
+            const item = raised[i];
             if (typeof item === "number") {
-              this.prerelease[i] = item + 1;
+              raised[i] = item + 1;
               i = -2;
             }
           }
           if (i === -1) {
-            if (identifier === this.prerelease.join(".") && identifierBase === false) {
+            if (identifier === raised.join(".") && identifierBase === false) {
               throw new Error("invalid increment argument: identifier already exists");
             }
-            this.prerelease.push(base);
+            raised.push(base);
           }
         }
         if (identifier) {
@@ -299,15 +302,22 @@ export class SemVer {
           if (identifierBase === false) {
             prerelease = [identifier];
           }
-          if (isPrereleaseIdentifier(this.prerelease, identifier)) {
-            const prereleaseBase = this.prerelease[identifier.split(".").length];
+          if (isPrereleaseIdentifier(raised, identifier)) {
+            const prereleaseBase = raised[identifier.split(".").length];
             if (Number.isNaN(Number(prereleaseBase))) {
-              this.prerelease = prerelease;
+              raised = prerelease;
             }
           } else {
-            this.prerelease = prerelease;
+            raised = prerelease;
+          }
+
+          const made = raised.join(".");
+          const had = this.prerelease.join(".");
+          if (had && comparePrereleases(made.split("."), had.split(".")) < 0) {
+            throw new Error(`invalid increment argument: prerelease ${made} is lower than ${had}`);
           }
         }
+        this.prerelease = raised;
         break;
       }
       default:
