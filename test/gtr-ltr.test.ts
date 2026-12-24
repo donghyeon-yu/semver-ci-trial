@@ -9,3 +9,11 @@ test("A version is higher or lower than every version of a range", () => {
   assert.deepEqual(ltr("0.9.0", "^1.0.0"), true);
   assert.deepEqual(ltr("2.0.0", "^1.0.0"), false);
 });
+
+test("A prerelease inside a range is neither higher nor lower", () => {
+  assert.deepEqual(gtr("1.5.0-beta", "^1.0.0"), false);
+  assert.deepEqual(ltr("1.5.0-beta", "^1.0.0"), false);
+  assert.deepEqual(gtr("1.2.3-beta", ">=1.0.0 <1.2.3"), false);
+  assert.deepEqual(ltr("0.9.0-beta", "^1.0.0"), true);
+  assert.deepEqual(gtr("2.0.0-beta", "^1.0.0"), true);
+});
