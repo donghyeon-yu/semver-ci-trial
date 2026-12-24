@@ -4,7 +4,7 @@ import { RELEASE_TYPES } from "semver/internal/constants";
 import type { OptionsOrLoose } from "semver/internal/parse-options";
 
 export const truncate = (version: SemVer | string, truncation: string, options?: OptionsOrLoose) => {
-  if (!RELEASE_TYPES.includes(truncation)) {
+  if (truncation === "release" || !RELEASE_TYPES.includes(truncation)) {
     return null;
   }
 

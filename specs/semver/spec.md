@@ -2,18 +2,18 @@
 
 ## Purpose
 
-`semver` reads versions in the form of Semantic Versioning 2.0.0, compares and increments them, and tests them against ranges of versions. The package exports from its root, by name, `parse`, `valid`, `clean`, `inc`, `diff`, `major`, `minor`, `patch`, `prerelease`, `compare`, `rcompare`, `compareLoose`, `compareBuild`, `sort`, `rsort`, `gt`, `lt`, `eq`, `neq`, `gte`, `lte`, `cmp`, `coerce`, `truncate`, `Comparator`, `Range`, `satisfies`, `toComparators`, `maxSatisfying`, `minSatisfying`, `minVersion`, `validRange`, `outside`, `gtr`, `ltr`, `intersects`, `simplifyRange`, `subset`, `SemVer`, `re`, `src`, `tokens`, `SEMVER_SPEC_VERSION`, `RELEASE_TYPES`, `compareIdentifiers` and `rcompareIdentifiers`, each the export of that name of the module that the requirements below give for it, except `tokens`, which is the export `t` of `semver/internal/re`; and `semver/classes` exports `SemVer`, `Range` and `Comparator` in the same way. In the requirements, a whitespace character is one of `WHITESPACE_CHARACTERS`, a text is trimmed as `String.prototype.trim` trims it, a version given to a function is a `SemVer` or a text, and options that a requirement says are read as options are read as `parseOptions` reads them. Where a requirement gives the form of a version, of a partial version or of a comparator, the form is bounded: a number that may start with `0` has at most 256 digits and one that may not at most 257; a prerelease identifier that holds a letter or `-` has at most 256 digits before the first of them and at most 250 letters, digits and `-` after it; and an identifier of build metadata has at most 250 characters. A text that needs more does not have the form, and where the form may be followed by more text, as in `coerce` and `trimComparatorWhitespace`, it is matched as a regular expression with greedy repetitions matches it.
+`semver` reads versions in the form of Semantic Versioning 2.0.0, compares and increments them, and tests them against ranges of versions. The package exports from its root, by name, `parse`, `valid`, `clean`, `inc`, `nextVersions`, `diff`, `major`, `minor`, `patch`, `prerelease`, `compare`, `rcompare`, `compareLoose`, `compareBuild`, `sort`, `rsort`, `gt`, `lt`, `eq`, `neq`, `gte`, `lte`, `cmp`, `coerce`, `truncate`, `Comparator`, `Range`, `satisfies`, `toComparators`, `maxSatisfying`, `minSatisfying`, `minVersion`, `validRange`, `outside`, `gtr`, `ltr`, `intersects`, `simplifyRange`, `subset`, `SemVer`, `re`, `src`, `tokens`, `SEMVER_SPEC_VERSION`, `RELEASE_TYPES`, `compareIdentifiers` and `rcompareIdentifiers`, each the export of that name of the module that the requirements below give for it, except `tokens`, which is the export `t` of `semver/internal/re`; and `semver/classes` exports `SemVer`, `Range` and `Comparator` in the same way. In the requirements, a whitespace character is one of `WHITESPACE_CHARACTERS`, a text is trimmed as `String.prototype.trim` trims it, a version given to a function is a `SemVer` or a text, and options that a requirement says are read as options are read as `parseOptions` reads them. Where a requirement gives the form of a version, of a partial version or of a comparator, the form is bounded: a number that may start with `0` has at most 256 digits and one that may not at most 257; a prerelease identifier that holds a letter or `-` has at most 256 digits before the first of them and at most 250 letters, digits and `-` after it; and an identifier of build metadata has at most 250 characters. A text that needs more does not have the form, and where the form may be followed by more text, as in `coerce` and `trimComparatorWhitespace`, it is matched as a regular expression with greedy repetitions matches it.
 
 ## Requirements
 
 ### Requirement: The constants of the package are named
 
-`semver/internal/constants` exports `SEMVER_SPEC_VERSION`, the text `"2.0.0"`; `RELEASE_TYPES`, the array `["major", "premajor", "minor", "preminor", "patch", "prepatch", "prerelease"]`; `MAX_LENGTH`, `256`, the most characters of a version text; `MAX_SAFE_INTEGER`, the value of `Number.MAX_SAFE_INTEGER`; `MAX_SAFE_COMPONENT_LENGTH`, `16`, the most digits of a number that `coerce` reads; `MAX_SAFE_BUILD_LENGTH`, `250`, which is `MAX_LENGTH` less 6; and `WHITESPACE_CHARACTERS`, an array of each character from U+0000 to U+FFFF that the class `\s` of a regular expression matches, each a text of one character, in the order of their codes.
+`semver/internal/constants` exports `SEMVER_SPEC_VERSION`, the text `"2.0.0"`; `RELEASE_TYPES`, the array `["major", "premajor", "minor", "preminor", "patch", "prepatch", "prerelease", "release"]`; `MAX_LENGTH`, `256`, the most characters of a version text; `MAX_SAFE_INTEGER`, the value of `Number.MAX_SAFE_INTEGER`; `MAX_SAFE_COMPONENT_LENGTH`, `16`, the most digits of a number that `coerce` reads; `MAX_SAFE_BUILD_LENGTH`, `250`, which is `MAX_LENGTH` less 6; and `WHITESPACE_CHARACTERS`, an array of each character from U+0000 to U+FFFF that the class `\s` of a regular expression matches, each a text of one character, in the order of their codes.
 
 #### Scenario: The spec version, the release types and the limits are named
 
 - **WHEN** `SEMVER_SPEC_VERSION`, `RELEASE_TYPES` and `[MAX_LENGTH, MAX_SAFE_INTEGER, MAX_SAFE_COMPONENT_LENGTH, MAX_SAFE_BUILD_LENGTH]` are evaluated in this order
-- **THEN** they give `"2.0.0"`, `["major", "premajor", "minor", "preminor", "patch", "prepatch", "prerelease"]` and `[256, 9007199254740991, 16, 250]`
+- **THEN** they give `"2.0.0"`, `["major", "premajor", "minor", "preminor", "patch", "prepatch", "prerelease", "release"]` and `[256, 9007199254740991, 16, 250]`
 
 #### Scenario: The whitespace characters are those of the class of whitespace
 
@@ -367,7 +367,7 @@ With `rtl`, `coerce` searches the text again and again for the first place where
 
 ### Requirement: A version is truncated to a release type
 
-`truncate(version, truncation, options)` of `semver/functions/truncate` returns `null` when `truncation` is not one of `RELEASE_TYPES`. Otherwise it reads a new version with `parse` from the `version` of a `SemVer`, or from a text, with the options, so the version given does not change, and returns `null` when that is `null`. For a type that starts with `pre` it returns the `version` of what it read. For `major`, `minor` and `patch` it removes the prerelease; `major` also sets the minor and patch numbers to `0` and `minor` the patch number, and it returns the version so written.
+`truncate(version, truncation, options)` of `semver/functions/truncate` returns `null` when `truncation` is `release` or is not one of `RELEASE_TYPES`. Otherwise it reads a new version with `parse` from the `version` of a `SemVer`, or from a text, with the options, so the version given does not change, and returns `null` when that is `null`. For a type that starts with `pre` it returns the `version` of what it read. For `major`, `minor` and `patch` it removes the prerelease; `major` also sets the minor and patch numbers to `0` and `minor` the patch number, and it returns the version so written.
 
 #### Scenario: A version is cut down to a release type
 
@@ -665,3 +665,37 @@ In a set, a comparator `>=0.0.0`, or `>=0.0.0-0` with `includePrerelease`, is an
 
 - **WHEN** `subset("^1.2.3-pre.0", "1.x")`, `subset("^1.2.3-pre.0", "1.x", { includePrerelease: true })`, `subset("^1.2.3-pre.0", ">=1.2.3-pre.0")`, `subset("*", ">=0.0.0")` and `subset("*", ">=0.0.0", { includePrerelease: true })` are evaluated in this order
 - **THEN** they give `false`, `true`, `true`, `true` and `false`
+
+### Requirement: The next version of each release type is named
+
+`nextVersions(version, options, identifier)` of `semver/functions/next-versions`, which the package also exports from its root, returns an object that has, for each type of `RELEASE_TYPES` in its order, that type as a key with the value `inc(version, type, options, identifier)`. So a type that `inc` cannot apply to the version, and each type of a text that is not a version, has the value `null`; and, as for `inc`, `options` given as a text is the identifier and `identifier` is then the base.
+
+#### Scenario: Each release type gives its next version
+
+- **WHEN** `nextVersions("1.2.3-beta.1")` and `Object.keys(nextVersions("1.2.3"))` are evaluated in this order
+- **THEN** they give `{ major: "2.0.0", premajor: "2.0.0-0", minor: "1.3.0", preminor: "1.3.0-0", patch: "1.2.3", prepatch: "1.2.4-0", prerelease: "1.2.3-beta.2", release: "1.2.3" }` and `["major", "premajor", "minor", "preminor", "patch", "prepatch", "prerelease", "release"]`
+
+#### Scenario: A release type that does not apply gives null
+
+- **WHEN** `nextVersions("1.2.3").release`, `nextVersions("1.2.3").patch` and `nextVersions("not a version")` are evaluated in this order
+- **THEN** they give `null`, `"1.2.4"` and `{ major: null, premajor: null, minor: null, preminor: null, patch: null, prepatch: null, prerelease: null, release: null }`
+
+#### Scenario: An identifier names the prereleases
+
+- **WHEN** `nextVersions("1.2.3", "rc")` and `nextVersions("1.2.3", { loose: false }, "rc").prepatch` are evaluated in this order
+- **THEN** they give `{ major: "2.0.0", premajor: "2.0.0-rc.0", minor: "1.3.0", preminor: "1.3.0-rc.0", patch: "1.2.4", prepatch: "1.2.4-rc.0", prerelease: "1.2.4-rc.0", release: null }` and `"1.2.4-rc.0"`
+
+#### Scenario: A base follows an identifier given in place of the options
+
+- **WHEN** `nextVersions("1.2.3", "rc", "1").premajor`, `nextVersions("1.2.3", "rc", "1").prerelease` and `nextVersions("1.2.3-rc.4", "rc", "1").prerelease` are evaluated in this order
+- **THEN** they give `"2.0.0-rc.1"`, `"1.2.4-rc.1"` and `"1.2.3-rc.5"`
+
+#### Scenario: The options are read as inc reads them
+
+- **WHEN** `nextVersions("=1.2.3", true).patch`, `nextVersions("=1.2.3").patch` and `nextVersions("=1.2.3-beta.1", { loose: true }).release` are evaluated in this order
+- **THEN** they give `"1.2.4"`, `null` and `"1.2.3"`
+
+#### Scenario: The version given does not change
+
+- **WHEN** after `const v = new SemVer("1.2.3-beta.1+build.5"); const next = nextVersions(v);`, `next.major`, `next.release`, `v.version` and `v.raw` are evaluated in this order
+- **THEN** they give `"2.0.0"`, `"1.2.3"`, `"1.2.3-beta.1"` and `"1.2.3-beta.1+build.5"`
