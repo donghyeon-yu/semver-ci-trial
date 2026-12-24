@@ -17,3 +17,4 @@ test("Strict equality compares the texts", () => {
   assert.deepEqual(cmp("1.2.3", "!==", "v1.2.3"), true);
   assert.throws(() => cmp("1.2.3", "a frog", "4.5.6"), { name: "TypeError", message: "Invalid operator: a frog" });
 });
+
