@@ -23,6 +23,35 @@ const isPrereleaseIdentifier = (prerelease: Identifier[], identifier: string) =>
   return true;
 };
 
+const readPrerelease = (text: string): Identifier[] =>
+  text.split(".").map((id) => {
+    if (/^[0-9]+$/.test(id)) {
+      const num = +id;
+      if (num >= 0 && num < MAX_SAFE_INTEGER) {
+        return num;
+      }
+    }
+    return id;
+  });
+
+const comparePrereleases = (one: Identifier[], other: Identifier[]) => {
+  for (let i = 0; ; i++) {
+    const a = one[i];
+    const b = other[i];
+    if (a === undefined && b === undefined) {
+      return 0;
+    } else if (b === undefined) {
+      return 1;
+    } else if (a === undefined) {
+      return -1;
+    } else if (a === b) {
+      continue;
+    } else {
+      return compareIdentifiers(a, b);
+    }
+  }
+};
+
 export class SemVer {
   declare options: Options;
   declare loose: boolean;
@@ -86,15 +115,7 @@ export class SemVer {
     if (!m[4]) {
       this.prerelease = [];
     } else {
-      this.prerelease = m[4].split(".").map((id) => {
-        if (/^[0-9]+$/.test(id)) {
-          const num = +id;
-          if (num >= 0 && num < MAX_SAFE_INTEGER) {
-            return num;
-          }
-        }
-        return id;
-      });
+      this.prerelease = readPrerelease(m[4]);
     }
 
     this.build = m[5] ? m[5].split(".") : [];
@@ -167,21 +188,7 @@ export class SemVer {
       return 0;
     }
 
-    for (let i = 0; ; i++) {
-      const a = this.prerelease[i];
-      const b = other.prerelease[i];
-      if (a === undefined && b === undefined) {
-        return 0;
-      } else if (b === undefined) {
-        return 1;
-      } else if (a === undefined) {
-        return -1;
-      } else if (a === b) {
-        continue;
-      } else {
-        return compareIdentifiers(a, b);
-      }
-    }
+    return comparePrereleases(this.prerelease, other.prerelease);
   }
 
   compareBuild(other: SemVer | string) {
@@ -275,38 +282,34 @@ export class SemVer {
       case "pre": {
         const base = Number(identifierBase) ? 1 : 0;
 
-        if (this.prerelease.length === 0) {
-          this.prerelease = [base];
+        let made = [...this.prerelease];
+        if (made.length === 0) {
+          made = [base];
         } else {
-          let i = this.prerelease.length;
-          while (--i >= 0) {
-            const item = this.prerelease[i];
-            if (typeof item === "number") {
-              this.prerelease[i] = item + 1;
-              i = -2;
-            }
-          }
-          if (i === -1) {
-            if (identifier === this.prerelease.join(".") && identifierBase === false) {
+          const lastNumber = made.findLastIndex((item) => typeof item === "number");
+          if (lastNumber === -1) {
+            if (identifier === made.join(".") && identifierBase === false) {
               throw new Error("invalid increment argument: identifier already exists");
             }
-            this.prerelease.push(base);
+            made.push(base);
+          } else {
+            made[lastNumber] = Number(made[lastNumber]) + 1;
           }
         }
         if (identifier) {
-          let prerelease = [identifier, base];
-          if (identifierBase === false) {
-            prerelease = [identifier];
+          const afterIdentifier = made[identifier.split(".").length];
+          if (!isPrereleaseIdentifier(made, identifier) || Number.isNaN(Number(afterIdentifier))) {
+            made = identifierBase === false ? [identifier] : [identifier, base];
           }
-          if (isPrereleaseIdentifier(this.prerelease, identifier)) {
-            const prereleaseBase = this.prerelease[identifier.split(".").length];
-            if (Number.isNaN(Number(prereleaseBase))) {
-              this.prerelease = prerelease;
+          if (this.prerelease.length > 0) {
+            const madeText = made.join(".");
+            const hadText = this.prerelease.join(".");
+            if (comparePrereleases(readPrerelease(madeText), readPrerelease(hadText)) < 0) {
+              throw new Error(`invalid increment argument: prerelease ${madeText} is lower than ${hadText}`);
             }
-          } else {
-            this.prerelease = prerelease;
           }
         }
+        this.prerelease = made;
         break;
       }
       default:
