@@ -16,3 +16,19 @@ test("A version below every version of a range is outside it", () => {
   assert.deepEqual(outside("0.0.1", "1.x || >=2.0.0", "<"), true);
   assert.throws(() => outside("1.2.3", ">1.5.0", "blerg"), { name: "TypeError", message: "Must provide a hilo val of \"<\" or \">\"" });
 });
+
+test("A prerelease within the bounds of a set is not above the range", () => {
+  assert.deepEqual(outside("1.5.0-beta", "^1.0.0", ">"), false);
+  assert.deepEqual(outside("1.0.5-beta", "~1.0.0", ">"), false);
+  assert.deepEqual(outside("2.0.0-beta", "^1.0.0", ">"), true);
+  assert.deepEqual(outside("1.5.0-beta", "<1.0.0 || >=2.0.0", ">"), false);
+  assert.deepEqual(outside("3.0.0-beta", "1.x || 2.x", ">"), true);
+});
+
+test("A prerelease within the bounds of a set is not below the range", () => {
+  assert.deepEqual(outside("1.5.0-beta", "^1.0.0", "<"), false);
+  assert.deepEqual(outside("1.2.3-beta", ">=1.0.0 <1.2.3", "<"), false);
+  assert.deepEqual(outside("1.0.0-beta", "^1.0.0", "<"), true);
+  assert.deepEqual(outside("1.5.0-beta", ">=1.2.0 <2.0.0 || >=3.0.0", "<"), false);
+  assert.deepEqual(outside("1.5.0-beta", "^1.0.0", "<", { includePrerelease: true }), false);
+});
