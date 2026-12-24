@@ -5,6 +5,7 @@ import { gte } from "semver/functions/gte";
 import { lt } from "semver/functions/lt";
 import { lte } from "semver/functions/lte";
 import { neq } from "semver/functions/neq";
+import { codedTypeError } from "semver/internal/coded-type-error";
 import type { OptionsOrLoose } from "semver/internal/parse-options";
 
 export const cmp = (a: SemVer | string, op: string, b: SemVer | string, loose?: OptionsOrLoose) => {
@@ -48,6 +49,6 @@ export const cmp = (a: SemVer | string, op: string, b: SemVer | string, loose?: 
       return lte(a, b, loose);
 
     default:
-      throw new TypeError(`Invalid operator: ${op}`);
+      throw codedTypeError("ERR_INVALID_OPERATOR", `Invalid operator: ${op}`);
   }
 };

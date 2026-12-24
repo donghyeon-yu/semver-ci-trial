@@ -5,6 +5,7 @@ import { gt } from "semver/functions/gt";
 import { gte } from "semver/functions/gte";
 import { lt } from "semver/functions/lt";
 import { lte } from "semver/functions/lte";
+import { codedTypeError } from "semver/internal/coded-type-error";
 import type { OptionsOrLoose } from "semver/internal/parse-options";
 
 const { ANY } = Comparator;
@@ -30,7 +31,7 @@ export const outside = (version: SemVer | string, range: Range | string, hilo: s
       ecomp = "<=";
       break;
     default:
-      throw new TypeError('Must provide a hilo val of "<" or ">"');
+      throw codedTypeError("ERR_INVALID_OPERATOR", 'Must provide a hilo val of "<" or ">"');
   }
 
   if (range.set.some((comparators) => comparators.every((comparator) => comparator.test(version)))) {
