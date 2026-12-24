@@ -20,3 +20,4 @@ test("A run of more than 16 digits is not a number", () => {
   assert.deepEqual(coerce("9".repeat(16)), null);
   assert.deepEqual(coerce("1".repeat(17)), null);
 });
+
