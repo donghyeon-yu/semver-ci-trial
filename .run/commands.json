@@ -1,0 +1,1 @@
+[{"name":"plat-run-trial-616-2a00fbcb22985bc8","command":["node","--import=./scripts/slow.ts","--test","--test-concurrency=4","--test-reporter=tap","test/valid.test.ts"],"variables":{"HOME":"/tmp"},"folder":"runs/0"}]
