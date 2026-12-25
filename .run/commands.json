@@ -1,0 +1,1 @@
+[{"name":"plat-run-trial-513-fc7f1454318983af","command":["node","scripts/slices.ts"],"variables":{"HOME":"/tmp"},"folder":"runs/0"}]
