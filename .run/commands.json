@@ -1,0 +1,1 @@
+[{"name":"plat-run-trial-824-f59ea45f5f9df36a","command":["node","--import=./scripts/slow.ts","--test","--test-concurrency=4","--test-reporter=tap","test/re.test.ts"],"variables":{"HOME":"/tmp"},"folder":"runs/0"},{"name":"plat-run-trial-825-062d123a3481a7d8","command":["node","scripts/slices.ts"],"variables":{"HOME":"/tmp"},"folder":"runs/1"}]
