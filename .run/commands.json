@@ -1,0 +1,1 @@
+[{"name":"plat-run-trial-629-704f345349ea6060","command":["node","scripts/slices.ts"],"variables":{"HOME":"/tmp"},"folder":"runs/0"},{"name":"plat-run-trial-630-b05c7623163dbd02","command":["node","scripts/slices.ts"],"variables":{"HOME":"/tmp"},"folder":"runs/1"}]
